@@ -35,6 +35,7 @@ class TestGetEmployeeByUID:
                     slack_uid="U87654321",
                     github_id="alice-codes",
                     manager_uid="",
+                    rhat_geo="",
                     timezone="America/Los_Angeles",
                 ),
             ),

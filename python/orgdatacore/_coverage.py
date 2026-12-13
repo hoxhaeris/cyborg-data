@@ -76,7 +76,9 @@ def find_coverage(
         person = employees.get(uid) if uid else None
         if person is None:
             return None
-        return EmployeeLocation(rhat_geo=person.rhat_geo, timezone=person.timezone)
+        return EmployeeLocation(
+            rhat_geo=person.rhat_geo or None, timezone=person.timezone or None
+        )
 
     def follow(team: CoverageTeam, pos: int, match: MatchKind, seen: set[str]) -> None:
         entry = team.entries[pos]

@@ -67,8 +67,8 @@ type CoverageAnswer struct {
 	Reviewed       string            `json:"reviewed,omitempty"`
 	ReviewState    ReviewState       `json:"review_state"`
 	Ended          bool              `json:"ended"`
-	OwnerLocation  *EmployeeLocation `json:"owner_location"`
-	BackupLocation *EmployeeLocation `json:"backup_location"`
+	OwnerLocation  *EmployeeLocation `json:"owner_location,omitempty"`
+	BackupLocation *EmployeeLocation `json:"backup_location,omitempty"`
 	Match          MatchKind         `json:"match"`
 }
 

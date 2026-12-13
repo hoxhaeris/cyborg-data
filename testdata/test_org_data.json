@@ -35,6 +35,7 @@
         "slack_uid": "U87654321",
         "github_id": "alice-codes",
         "is_people_manager": true,
+        "rhat_geo": "",
         "timezone": "America/Los_Angeles"
       },
       "bwilson": {

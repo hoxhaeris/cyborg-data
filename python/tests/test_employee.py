@@ -21,6 +21,7 @@ class TestGetEmployeeByUID:
                     slack_uid="U12345678",
                     github_id="jsmith-dev",
                     manager_uid="adoe",
+                    rhat_geo="NA",
                     timezone="America/New_York",
                 ),
             ),

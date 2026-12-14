@@ -27,7 +27,9 @@ type searchQuery struct {
 var searchFold = cases.Fold()
 
 func searchKey(text string) string {
-	return norm.NFC.String(searchFold.String(strings.TrimSpace(text)))
+	// Reorder combining marks before folding can turn them into letters.
+	decomposed := norm.NFD.String(strings.TrimSpace(text))
+	return norm.NFC.String(searchFold.String(decomposed))
 }
 
 func searchWords(text string) map[string]bool {

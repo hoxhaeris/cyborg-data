@@ -13,7 +13,9 @@ class MatchKind(StrEnum):
 
 
 def key(text: str) -> str:
-    return normalize("NFC", text.strip().casefold())
+    # Reorder combining marks before folding can turn them into letters.
+    decomposed = normalize("NFD", text.strip())
+    return normalize("NFC", decomposed.casefold())
 
 
 def _words(text: str) -> set[str]:

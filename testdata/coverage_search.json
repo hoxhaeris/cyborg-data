@@ -1,4 +1,5 @@
 [
+  {"label": "\u1fb4", "query": "\u03b1\u0345\u0301", "match": "exact"},
   {"label": "ος", "query": "ΟΣ", "match": "exact"},
   {"label": "Straße", "query": "STRASSE", "match": "exact"},
   {"label": "Café", "query": "CAFE\u0301", "match": "exact"},

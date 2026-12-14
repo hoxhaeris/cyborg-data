@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode"
 
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -23,16 +24,20 @@ type searchQuery struct {
 	fuzzy bool
 }
 
+var searchFold = cases.Fold()
+
 func searchKey(text string) string {
-	return norm.NFC.String(strings.ToLower(strings.TrimSpace(text)))
+	return norm.NFC.String(searchFold.String(strings.TrimSpace(text)))
 }
 
 func searchWords(text string) map[string]bool {
 	words := make(map[string]bool)
 	for _, w := range strings.FieldsFunc(text, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && r != '+' && r != '#'
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r) && r != '+' && r != '#'
 	}) {
-		words[w] = true
+		if word := strings.TrimLeftFunc(w, unicode.IsMark); word != "" {
+			words[word] = true
+		}
 	}
 	return words
 }

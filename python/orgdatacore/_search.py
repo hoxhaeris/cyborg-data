@@ -1,7 +1,7 @@
 """Match a topic independently against each searchable label."""
 
 from enum import StrEnum
-from unicodedata import normalize
+from unicodedata import category, normalize
 
 _MIN_TYPO_LENGTH = 5
 
@@ -13,12 +13,22 @@ class MatchKind(StrEnum):
 
 
 def key(text: str) -> str:
-    return normalize("NFC", text.strip().lower())
+    return normalize("NFC", text.strip().casefold())
 
 
 def _words(text: str) -> set[str]:
     # Preserve technical names such as C++ and C#.
-    return set("".join(c if c.isalnum() or c in "+#" else " " for c in text).split())
+    words: set[str] = set()
+    token: list[str] = []
+    for char in text:
+        if char.isalnum() or char in "+#" or (token and category(char).startswith("M")):
+            token.append(char)
+        elif token:
+            words.add("".join(token))
+            token.clear()
+    if token:
+        words.add("".join(token))
+    return words
 
 
 def _one_typo(a: str, b: str) -> bool:

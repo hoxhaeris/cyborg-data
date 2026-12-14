@@ -5,8 +5,12 @@ from pathlib import Path
 
 from orgdatacore import (
     AsyncService,
+    CoverageIndex,
+    CoverageTeam,
     Data,
+    DelegatedCoverage,
     MatchKind,
+    PersonCoverage,
     ReviewState,
     Service,
     find_coverage,
@@ -20,6 +24,7 @@ def test_word_ranking_delegation_and_locations(service: Service) -> None:
     exact, word = service.find_coverage("  NETWORKING ")
     assert (exact.team, exact.match) == ("Product Marketing", MatchKind.EXACT)
     assert (word.team, word.match) == ("Platform PM", MatchKind.WORD)
+    assert isinstance(word.entry, PersonCoverage)
     assert word.owner_location and word.owner_location.rhat_geo == "NA"
     assert (
         word.backup_location and word.backup_location.timezone == "America/Los_Angeles"
@@ -45,6 +50,19 @@ async def test_async_and_fuzzy_opt_in(service: Service) -> None:
         assert hits == await async_service.find_coverage(typo, fuzzy=True)
     for term in ("APX", "kubernets netwroking", "kubernets storage"):
         assert not service.find_coverage(term, fuzzy=True)
+
+
+def test_standalone_coverage_round_trip() -> None:
+    data = Data.model_validate_json(INDEX.read_bytes())
+    assert isinstance(data.indexes.coverage, CoverageIndex)
+    assert all(isinstance(team, CoverageTeam) for team in data.indexes.coverage.teams)
+    assert any(
+        isinstance(entry, DelegatedCoverage)
+        for team in data.indexes.coverage.teams
+        for entry in team.entries
+    )
+    encoded = data.indexes.coverage.model_dump_json()
+    assert CoverageIndex.model_validate_json(encoded) == data.indexes.coverage
 
 
 def test_quarter_and_assignment_boundaries_without_reloading() -> None:

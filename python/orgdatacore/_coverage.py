@@ -3,11 +3,10 @@
 from datetime import UTC, date, datetime
 from enum import StrEnum
 
-from orgindex_schema import CoverageTeam, DelegatedCoverage, PersonCoverage
 from pydantic import BaseModel
 
 from ._search import MatchKind, SearchQuery, key
-from ._types import Data
+from ._types import CoverageTeam, Data, DelegatedCoverage, PersonCoverage
 
 
 class ReviewState(StrEnum):

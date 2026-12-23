@@ -338,6 +338,24 @@ The `AsyncService` has the same methods as `Service`, but all are async:
 - `is_ready()` → `bool` (sync)
 - `get_version()` → `DataVersion` (sync)
 
+## Schema 1.0 view (experimental)
+
+`orgdatacore.view` reads the schema 1.0 publications that Cyborg's producer writes, one variant at a time, through the registry descriptor each publication carries. It needs the `view` extra.
+
+```python
+from pathlib import Path
+
+from orgdatacore.view import View
+
+view = View.open(Path("publication/full"))
+managers = view.related("id:team-alpha", "role_holder", where={"role": "manager"})
+teams = view.related("ldap:bob", "effective_member", direction="in")
+below = view.descendants("id:org-engineering")
+print(view.meta.publication_id, view.meta.evaluation_time)
+```
+
+An element the variant withholds, such as people in the PII-free variant, raises `ViewError` with the code `REDACTED` rather than returning nothing. The tests answer the orgdata-contract cookbook through this view.
+
 ## Thread Safety
 
 The `Service` class is thread-safe. All read operations can be performed concurrently, and data reloading is atomic.

@@ -105,7 +105,7 @@ class TestFullVariant:
         assert (meta.evaluation_time, meta.complete) == (EVALUATION_TIME, True)
         assert meta.registry_version == self.view.schema().registry_version
         assert len(meta.publication_digest) == len(meta.descriptor_sha256) == 64
-        assert [o.source.value for o in meta.observations] == ["git", "ldap"]
+        assert [o.source for o in meta.observations] == ["git", "ldap", "github"]
 
     def test_entities_by_id_and_by_name(self) -> None:
         alpha = self.view.get("id:team-alpha")
@@ -281,19 +281,68 @@ def test_a_derived_relation_obeys_its_own_classification(tmp_path: Path) -> None
     assert view.meta.descriptor_sha256 != original.descriptor_sha256
 
 
-def test_an_incomplete_publication_never_answers_no(tmp_path: Path) -> None:
-    directory = copy_publication(tmp_path)
+def mark_incomplete(directory: Path, source: str, *, statuses: bool = True) -> None:
+    """Record an incomplete read of one source, and mark what depends on it, as a producer would."""
     manifest = json.loads((directory / MANIFEST_FILE).read_text())
-    manifest["sources"][1]["complete"] = False
+    for observation in manifest["sources"]:
+        if observation["source"] == source:
+            observation["complete"] = False
     (directory / MANIFEST_FILE).write_text(json.dumps(manifest))
+    if statuses:
+        descriptor = Descriptor.model_validate_json(
+            (directory / "descriptor.json").read_bytes()
+        )
+        owners = {**descriptor.entity_types, **descriptor.relations}
+
+        def downgrade(lines: list[str]) -> list[str]:
+            header = json.loads(lines[0])
+            for element, status in header["status"].items():
+                owner = owners[element.partition(".")[0]]
+                if status == "present" and source in owner.depends_on:
+                    header["status"][element] = "incomplete"
+            return [canonical(header), *lines[1:]]
+
+        for artifact in manifest["artifacts"]:
+            edit_lines(directory, artifact["path"], downgrade)
+    resign(directory)
+
+
+def test_an_incomplete_directory_leaves_other_answers_usable(tmp_path: Path) -> None:
+    directory = copy_publication(tmp_path)
+    mark_incomplete(directory, "ldap")
     view = View.open(directory)
     assert view.meta.complete is False
+    assert view.status("people_member") is ElementStatus.INCOMPLETE
+    assert view.status("effective_member") is ElementStatus.INCOMPLETE
+    assert view.status("owns") is ElementStatus.PRESENT
+    assert ids(view.related("id:component-widget-api", "owns", direction="in")) == [
+        "id:team-alpha",
+        "id:team-beta",
+    ]
+    assert ids(view.entities("component", where={"kind": "system"}))
+    assert view.get("id:component-nobody") is None
     assert view.check("id:team-alpha", "people_member", "ldap:alice") is True
     raises(
         ErrorCode.INCOMPLETE,
         lambda: view.check("id:team-alpha", "people_member", "ldap:bob"),
     )
     raises(ErrorCode.INCOMPLETE, lambda: view.related("id:team-alpha", "people_member"))
+    raises(ErrorCode.INCOMPLETE, lambda: view.get("ldap:nobody"))
+    raises(ErrorCode.INCOMPLETE, lambda: view.entities("employee"))
+
+
+def test_an_incomplete_read_must_show_in_the_statuses(tmp_path: Path) -> None:
+    directory = copy_publication(tmp_path)
+    mark_incomplete(directory, "ldap", statuses=False)
+    raises(ErrorCode.INTEGRITY, lambda: View.open(directory))
+
+
+def test_an_unknown_data_source_is_refused(tmp_path: Path) -> None:
+    directory = copy_publication(tmp_path)
+    manifest = json.loads((directory / MANIFEST_FILE).read_text())
+    manifest["sources"][0]["source"] = "svn"
+    (directory / MANIFEST_FILE).write_text(json.dumps(manifest))
+    raises(ErrorCode.INTEGRITY, lambda: View.open(directory))
 
 
 def test_one_publication_serves_views_at_different_times() -> None:

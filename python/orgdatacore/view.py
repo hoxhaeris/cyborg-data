@@ -13,7 +13,9 @@ element was registered still reads it. Readers derive exactly two kinds of relat
 of named relations and the closure of one relation. Everything else is settled by the producer.
 
 A view never turns missing knowledge into a negative answer. Withheld and missing elements, an
-unknown ID and a publication with an incomplete source each raise ViewError with a stable code.
+unknown ID and an element whose sources were read incompletely each raise ViewError with a stable
+code. Completeness is per element: an incomplete directory read leaves hierarchy, components and
+Jira answers usable.
 
 Needs the `view` extra.
 """
@@ -206,6 +208,7 @@ class _Loader:
         self._directory = directory
         self._descriptor: Descriptor | None = None
         self._variant = ""
+        self._complete: frozenset[str] = frozenset()
         self.statuses: dict[str, ElementStatus] = {}
         self.records: dict[str, Record] = {}
         self.rows: list[Row] = []
@@ -229,6 +232,7 @@ class _Loader:
         descriptor_bytes = self._verified(manifest.descriptor)
         descriptor = self._parse(Descriptor, descriptor_bytes, manifest.descriptor.path)
         self._descriptor, self._variant = descriptor, manifest.variant
+        self._complete = self._complete_sources(descriptor, manifest)
         descriptor_versions = (
             descriptor.registry_version,
             descriptor.primitive_version,
@@ -356,17 +360,23 @@ class _Loader:
             )
         for name, element in owners:
             visible = header.variant in element.variants
-            self._check_status(name, header.status[name], visible, path)
+            # An element and its attributes come from the same reads, so they share completeness.
+            complete = set(element.depends_on) <= self._complete
+            self._check_status(name, header.status[name], visible, complete, path)
             for attribute_name, attribute in element.attributes.items():
                 key = f"{name}.{attribute_name}"
                 allowed = visible and header.variant in attribute.variants
-                self._check_status(key, header.status[key], allowed, path)
+                self._check_status(key, header.status[key], allowed, complete, path)
         if self.statuses.keys() & header.status.keys():
             raise _integrity(f"{path} repeats statuses of another dataset")
         self.statuses.update(header.status)
 
         def present(element: str) -> bool:
-            return header.status[element] is ElementStatus.PRESENT
+            # An incomplete element still carries every fact that was read.
+            return header.status[element] in {
+                ElementStatus.PRESENT,
+                ElementStatus.INCOMPLETE,
+            }
 
         for line in lines:
             try:
@@ -444,18 +454,38 @@ class _Loader:
         self.rows.append((relation, source, target, _frozen_mapping(attributes)))
 
     @staticmethod
+    def _complete_sources(descriptor: Descriptor, manifest: Manifest) -> frozenset[str]:
+        """The data sources the manifest observed completely, each one known and observed once."""
+        vocabulary = descriptor.vocabularies.get("data_source")
+        seen: set[str] = set()
+        for observation in manifest.sources:
+            if vocabulary is None or observation.source not in vocabulary.codes:
+                raise _integrity(
+                    f"the manifest observes {observation.source!r}, which its descriptor does not know"
+                )
+            if observation.source in seen:
+                raise _integrity(f"the manifest observes {observation.source} twice")
+            seen.add(observation.source)
+        return frozenset(o.source for o in manifest.sources if o.complete)
+
+    @staticmethod
     def _check_status(
-        element: str, status: ElementStatus, visible: bool, path: str
+        element: str, status: ElementStatus, visible: bool, complete: bool, path: str
     ) -> None:
-        """A status must follow from the element's classification, so a header cannot unlock it."""
-        allowed = (
-            {ElementStatus.PRESENT, ElementStatus.NOT_PRODUCED}
-            if visible
-            else {ElementStatus.REDACTED}
-        )
+        """A status must follow from the element's classification and its sources' observations.
+
+        A header can therefore neither unlock a withheld element nor claim a complete read the
+        manifest does not record.
+        """
+        if not visible:
+            allowed = {ElementStatus.REDACTED}
+        else:
+            read = ElementStatus.PRESENT if complete else ElementStatus.INCOMPLETE
+            allowed = {read, ElementStatus.NOT_PRODUCED}
         if status not in allowed:
             raise _integrity(
-                f"{path} marks {element} {status.value}, which its classification does not allow"
+                f"{path} marks {element} {status.value}, "
+                "which its classification and source observations do not allow"
             )
 
     def _check_attributes(
@@ -558,10 +588,8 @@ class Publication:
             {r.id: ordinal for ordinal, r in enumerate(records)}
         )
         self.edges = edges
-        # No observations means the producer said nothing about completeness, so none is assumed.
-        self.complete = bool(manifest.sources) and all(
-            o.complete for o in manifest.sources
-        )
+        # Each element carries its own completeness. This summarizes it for the execution context.
+        self.complete = ElementStatus.INCOMPLETE not in set(self.statuses.values())
 
     @classmethod
     def load(cls, directory: Path) -> Publication:
@@ -682,7 +710,11 @@ class View:
                 (derivation.closure,) if derivation.closure else ()
             )
             found = {self.status(name) for name in inputs}
-            for blocking in (ElementStatus.REDACTED, ElementStatus.NOT_PRODUCED):
+            for blocking in (
+                ElementStatus.REDACTED,
+                ElementStatus.NOT_PRODUCED,
+                ElementStatus.INCOMPLETE,
+            ):
                 if blocking in found:
                     return blocking
             return ElementStatus.PRESENT
@@ -716,7 +748,7 @@ class View:
         """Entities of a type, by ID, that meet every predicate on filterable attributes."""
         definition = self._entity_type(entity_type)
         self._check_filters(entity_type, definition.attributes, where)
-        self._require_complete(f"listing {entity_type}")
+        self._require_complete(entity_type, f"listing {entity_type}")
         return [
             record
             for record in self._publication.records
@@ -738,15 +770,15 @@ class View:
         self._require(relation)
         self._check_filters(relation, definition.attributes, where)
         ordinal = self._ordinal(entity_id)
-        self._require_complete(f"listing {relation}")
+        self._require_complete(relation, f"listing {relation}")
         links = self._links(relation, definition, ordinal, Direction(direction))
         return [link for link in links if _matches(link.attributes, where or {})]
 
     def check(self, source: str, relation: str, target: str) -> bool:
         """True exactly when target appears in related(source, relation).
 
-        Both entities must exist. False needs a complete publication, so an incomplete one
-        raises INCOMPLETE instead of answering no.
+        Both entities must exist. False needs the relation's sources to have been read
+        completely, so an incomplete relation raises INCOMPLETE instead of answering no.
         """
         definition = self._relation(relation)
         self._require(relation)
@@ -754,7 +786,7 @@ class View:
             relation, definition, self._ordinal(source), self._ordinal(target)
         ):
             return True
-        self._require_complete(f"a negative answer for {relation}")
+        self._require_complete(relation, f"a negative answer for {relation}")
         return False
 
     def descendants(self, entity_id: str) -> list[Record]:
@@ -851,16 +883,18 @@ class View:
             )
 
     def _require_namespace(self, entity_id: str) -> None:
-        """An absent ID is out of scope, not unknown, when its namespace is only partly carried."""
+        """An absent ID is not "not found" when its namespace is withheld or incompletely read."""
         namespace = entity_id.partition(":")[0]
         for name, entity_type in sorted(self._descriptor.entity_types.items()):
             if entity_type.namespace == namespace:
                 self._require(name)
+                self._require_complete(name, f"looking up {entity_id}")
 
-    def _require_complete(self, what: str) -> None:
-        if not self._publication.complete:
+    def _require_complete(self, element: str, what: str) -> None:
+        if self.status(element) is ElementStatus.INCOMPLETE:
             raise ViewError(
-                ErrorCode.INCOMPLETE, f"{what} needs every source to be complete"
+                ErrorCode.INCOMPLETE,
+                f"{what} needs the sources of {element} to have been read completely",
             )
 
     def _ordinal(self, entity_id: str) -> int:

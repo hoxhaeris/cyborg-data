@@ -482,8 +482,8 @@ wheels = [
 
 [[package]]
 name = "orgdata-contract"
-version = "0.1.1.dev29+g715d1ed16"
-source = { git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=715d1ed16356dc7733b56e13a2b16ff23ff71d84#715d1ed16356dc7733b56e13a2b16ff23ff71d84" }
+version = "0.1.1.dev30+g64c5a1578"
+source = { git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=64c5a15785f4b1e725938c4464b12beb67ddff82#64c5a15785f4b1e725938c4464b12beb67ddff82" }
 dependencies = [
     { name = "orgindex-schema" },
     { name = "pydantic" },
@@ -538,8 +538,8 @@ requires-dist = [
     { name = "google-cloud-storage", marker = "extra == 'gcs'", specifier = ">=2.0.0" },
     { name = "isort", marker = "extra == 'dev'", specifier = ">=5.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0.0" },
-    { name = "orgdata-contract", marker = "extra == 'view'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=715d1ed16356dc7733b56e13a2b16ff23ff71d84" },
-    { name = "orgdata-contract", extras = ["cookbook"], marker = "extra == 'dev'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=715d1ed16356dc7733b56e13a2b16ff23ff71d84" },
+    { name = "orgdata-contract", marker = "extra == 'view'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=64c5a15785f4b1e725938c4464b12beb67ddff82" },
+    { name = "orgdata-contract", extras = ["cookbook"], marker = "extra == 'dev'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=64c5a15785f4b1e725938c4464b12beb67ddff82" },
     { name = "orgindex-schema", specifier = ">=0.1.0,<0.2.0" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },

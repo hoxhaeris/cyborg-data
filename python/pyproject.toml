@@ -43,11 +43,11 @@ gcs = [
 # orgdatacore.view: schema 1.0 publications, read through the descriptor they carry. Pinned to
 # a commit of openshift-eng/orgindex-schema#25 until orgdata-contract 0.2.0 is on PyPI.
 view = [
-    "orgdata-contract @ git+https://github.com/hoxhaeris/orgindex-schema.git@be72e377eb2cbd50251e088f9ebdb33be2b1c3f9",
+    "orgdata-contract @ git+https://github.com/hoxhaeris/orgindex-schema.git@4553383188212d2a4a54129663b0b877d402cc1e",
 ]
 dev = [
     # The cookbook and its fixture publications, which the view tests answer.
-    "orgdata-contract[cookbook] @ git+https://github.com/hoxhaeris/orgindex-schema.git@be72e377eb2cbd50251e088f9ebdb33be2b1c3f9",
+    "orgdata-contract[cookbook] @ git+https://github.com/hoxhaeris/orgindex-schema.git@4553383188212d2a4a54129663b0b877d402cc1e",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.23.0",
@@ -86,6 +86,9 @@ allow-direct-references = true
 
 [tool.uv]
 dev-dependencies = [
+    # make python-test and python-typing run through uv run, which installs no extras: the view
+    # tests and the typed view module need orgdata-contract and its cookbook.
+    "orgdatacore[view,dev]",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.23.0",

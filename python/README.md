@@ -345,16 +345,19 @@ The `AsyncService` has the same methods as `Service`, but all are async:
 ```python
 from pathlib import Path
 
-from orgdatacore.view import View
+from orgdatacore.view import Publication
 
-view = View.open(Path("publication/full"))
+publication = Publication.load(Path("publication/full"))  # verified once, shared by every caller
+view = publication.view()  # one evaluation time, per request or page sequence
 managers = view.related("id:team-alpha", "role_holder", where={"role": "manager"})
 teams = view.related("ldap:bob", "effective_member", direction="in")
 below = view.descendants("id:org-engineering")
-print(view.meta.publication_id, view.meta.evaluation_time)
+print(view.meta.publication_id, view.meta.evaluation_time, view.meta.complete)
 ```
 
-An element the variant withholds, such as people in the PII-free variant, raises `ViewError` with the code `REDACTED` rather than returning nothing. The tests answer the orgdata-contract cookbook through this view.
+Loading refuses anything that is not one coherent publication: a file that does not match its manifest, headers or a descriptor that disagree on versions, statuses that do not match the rows, repeated entities or assignments, and paths outside the directory.
+
+A view never turns missing knowledge into a negative answer. `ViewError` carries a stable code: `REDACTED` for an element the variant withholds, such as people in the PII-free variant, `NOT_PRODUCED`, `NOT_FOUND` for an unknown ID, and `INCOMPLETE` when a source the publication depends on was incomplete. Everything a view returns is immutable. The tests answer the orgdata-contract cookbook through this view, in both variants.
 
 ## Thread Safety
 

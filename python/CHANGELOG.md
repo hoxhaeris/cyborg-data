@@ -10,12 +10,13 @@ version (`0.1.0` → `0.2.0` → …) until the API is frozen at `1.0.0`.
 ## [Unreleased]
 
 ### Added
-- `orgdatacore.view`, an experimental reader for schema 1.0 publications (OCPCRT-1042). A
-  `View` loads one variant of a publication, verifies every file against its manifest and
-  reads it through the descriptor the publication carries: entities by ID, name or filter,
-  assignments from either end, the union and closure relations the registry derives, and
-  resolved context. Withheld or missing elements raise errors with stable codes instead of
-  returning empty results. Needs the `view` extra.
+- `orgdatacore.view`, an experimental reader for schema 1.0 publications (OCPCRT-1042).
+  `Publication.load` verifies that a variant directory is one coherent publication, and
+  `Publication.view` pins it to an evaluation time. A view reads through the descriptor the
+  publication carries: entities by ID, name or filter, assignments from either end, the union
+  and closure relations the registry derives, and resolved context. Withheld, missing, unknown
+  and incompletely sourced answers raise `ViewError` with stable codes instead of returning
+  empty or negative results. Needs the `view` extra.
 
 ## [0.1.0] - 2026-11-18
 

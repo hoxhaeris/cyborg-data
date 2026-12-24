@@ -482,8 +482,8 @@ wheels = [
 
 [[package]]
 name = "orgdata-contract"
-version = "0.1.1.dev17+gbe72e377e"
-source = { git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=be72e377eb2cbd50251e088f9ebdb33be2b1c3f9#be72e377eb2cbd50251e088f9ebdb33be2b1c3f9" }
+version = "0.1.1.dev18+g455338318"
+source = { git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=4553383188212d2a4a54129663b0b877d402cc1e#4553383188212d2a4a54129663b0b877d402cc1e" }
 dependencies = [
     { name = "orgindex-schema" },
     { name = "pydantic" },
@@ -525,6 +525,7 @@ dev = [
     { name = "black" },
     { name = "isort" },
     { name = "mypy" },
+    { name = "orgdatacore", extra = ["dev", "view"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -537,8 +538,8 @@ requires-dist = [
     { name = "google-cloud-storage", marker = "extra == 'gcs'", specifier = ">=2.0.0" },
     { name = "isort", marker = "extra == 'dev'", specifier = ">=5.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0.0" },
-    { name = "orgdata-contract", marker = "extra == 'view'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=be72e377eb2cbd50251e088f9ebdb33be2b1c3f9" },
-    { name = "orgdata-contract", extras = ["cookbook"], marker = "extra == 'dev'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=be72e377eb2cbd50251e088f9ebdb33be2b1c3f9" },
+    { name = "orgdata-contract", marker = "extra == 'view'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=4553383188212d2a4a54129663b0b877d402cc1e" },
+    { name = "orgdata-contract", extras = ["cookbook"], marker = "extra == 'dev'", git = "https://github.com/hoxhaeris/orgindex-schema.git?rev=4553383188212d2a4a54129663b0b877d402cc1e" },
     { name = "orgindex-schema", specifier = ">=0.1.0,<0.2.0" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },
@@ -553,6 +554,7 @@ dev = [
     { name = "black", specifier = ">=23.0.0" },
     { name = "isort", specifier = ">=5.0.0" },
     { name = "mypy", specifier = ">=1.0.0" },
+    { name = "orgdatacore", extras = ["view", "dev"] },
     { name = "pytest", specifier = ">=7.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.23.0" },
     { name = "pytest-cov", specifier = ">=4.0.0" },

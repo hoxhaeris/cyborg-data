@@ -428,3 +428,63 @@ def test_a_newer_primitive_version_is_refused(tmp_path: Path) -> None:
     manifest["primitive_version"] = 2
     (directory / MANIFEST_FILE).write_text(json.dumps(manifest))
     raises(ErrorCode.INCOMPATIBLE_PUBLICATION, lambda: View.open(directory))
+
+
+def edit_alpha(change: Callable[[dict], None]) -> Callable[[list[str]], list[str]]:
+    """Change team Alpha's record in a core dataset, keeping every other line."""
+
+    def apply(lines: list[str]) -> list[str]:
+        records = [json.loads(line) for line in lines]
+        for record in records:
+            if isinstance(record, dict) and record.get("id") == "id:team-alpha":
+                change(record["attrs"])
+        return [canonical(record) for record in records]
+
+    return apply
+
+
+def unlock_team_descriptions(lines: list[str]) -> list[str]:
+    header = json.loads(lines[0])
+    header["status"]["team.description"] = "present"
+    edited = edit_alpha(
+        lambda attrs: attrs.update(description="Synthetic restricted value")
+    )(lines[1:])
+    return [canonical(header), *edited]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(
+            edit_alpha(
+                lambda attrs: attrs["resolved_context"][0].update(
+                    description="Synthetic restricted value"
+                )
+            ),
+            id="withheld-nested-field",
+        ),
+        pytest.param(
+            unlock_team_descriptions, id="status-unlocks-a-withheld-attribute"
+        ),
+        pytest.param(
+            edit_alpha(
+                lambda attrs: attrs["resolved_context"][0].update(source="ldap:alice")
+            ),
+            id="reference-to-an-entity-not-carried",
+        ),
+        pytest.param(
+            edit_alpha(
+                lambda attrs: attrs["resolved_context"][0].update(types=["not_a_code"])
+            ),
+            id="unknown-code",
+        ),
+    ],
+)
+def test_a_pii_free_publication_cannot_carry_what_its_descriptor_withholds(
+    tmp_path: Path, change: Callable[[list[str]], list[str]]
+) -> None:
+    """Simulated producer mistakes, re-signed so only the descriptor checks can object."""
+    directory = copy_publication(tmp_path, "pii_free")
+    edit_lines(directory, "core.jsonl", change)
+    resign(directory)
+    raises(ErrorCode.INTEGRITY, lambda: View.open(directory))

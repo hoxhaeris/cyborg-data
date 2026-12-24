@@ -31,7 +31,16 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypeAlias, TypeVar
 
-from orgdata_contract.descriptor import Attribute, Descriptor, EntityType, Relation
+from orgdata_contract.descriptor import (
+    Attribute,
+    Descriptor,
+    EntityType,
+    Primitive,
+    Relation,
+    TypeKind,
+    ValueType,
+    parse_type,
+)
 from orgdata_contract.publication import (
     DIGEST_RULES,
     MANIFEST_FILE,
@@ -195,9 +204,13 @@ class _Loader:
 
     def __init__(self, directory: Path) -> None:
         self._directory = directory
+        self._descriptor: Descriptor | None = None
+        self._variant = ""
         self.statuses: dict[str, ElementStatus] = {}
         self.records: dict[str, Record] = {}
         self.rows: list[Row] = []
+        # IDs found inside attribute values, with the entity type a reference requires.
+        self.references: list[tuple[str, str, str | None]] = []
 
     def load(self) -> tuple[Manifest, Descriptor, str]:
         manifest = self._parse(
@@ -215,6 +228,7 @@ class _Loader:
             )
         descriptor_bytes = self._verified(manifest.descriptor)
         descriptor = self._parse(Descriptor, descriptor_bytes, manifest.descriptor.path)
+        self._descriptor, self._variant = descriptor, manifest.variant
         descriptor_versions = (
             descriptor.registry_version,
             descriptor.primitive_version,
@@ -273,6 +287,14 @@ class _Loader:
             self._dataset(descriptor, header, lines[1:], artifact.path)
         if publication_digest(manifest.artifacts) != manifest.publication_digest:
             raise _integrity("the publication digest does not match its datasets")
+        for where, target, entity_type in self.references:
+            record = self.records.get(target)
+            if record is None or (
+                entity_type is not None and record.type != entity_type
+            ):
+                raise _integrity(
+                    f"{where} refers to {target}, which this publication does not carry"
+                )
         return manifest, descriptor, sha256(descriptor_bytes)
 
     def _verified(self, entry: FileEntry) -> bytes:
@@ -332,6 +354,13 @@ class _Loader:
             raise _integrity(
                 f"the statuses in {path} do not cover exactly the elements of {dataset}"
             )
+        for name, element in owners:
+            visible = header.variant in element.variants
+            self._check_status(name, header.status[name], visible, path)
+            for attribute_name, attribute in element.attributes.items():
+                key = f"{name}.{attribute_name}"
+                allowed = visible and header.variant in attribute.variants
+                self._check_status(key, header.status[key], allowed, path)
         if self.statuses.keys() & header.status.keys():
             raise _integrity(f"{path} repeats statuses of another dataset")
         self.statuses.update(header.status)
@@ -415,18 +444,97 @@ class _Loader:
         self.rows.append((relation, source, target, _frozen_mapping(attributes)))
 
     @staticmethod
+    def _check_status(
+        element: str, status: ElementStatus, visible: bool, path: str
+    ) -> None:
+        """A status must follow from the element's classification, so a header cannot unlock it."""
+        allowed = (
+            {ElementStatus.PRESENT, ElementStatus.NOT_PRODUCED}
+            if visible
+            else {ElementStatus.REDACTED}
+        )
+        if status not in allowed:
+            raise _integrity(
+                f"{path} marks {element} {status.value}, which its classification does not allow"
+            )
+
     def _check_attributes(
+        self,
         subject: str,
         owner: str,
         declared: Mapping[str, Attribute],
         attributes: Mapping[str, Any],
         present: Callable[[str], bool],
     ) -> None:
-        for name in attributes:
+        for name, value in attributes.items():
             if name not in declared or not present(f"{owner}.{name}"):
                 raise _integrity(
                     f"{subject} carries {owner}.{name}, which is not present"
                 )
+            self._check_value(
+                parse_type(declared[name].type), value, f"{subject} {owner}.{name}"
+            )
+
+    def _check_value(self, value_type: ValueType, value: Any, where: str) -> None:
+        """A value must match its type at every depth, and carry nothing the variant withholds."""
+        assert self._descriptor is not None
+        if value_type.kind is TypeKind.LIST:
+            if not isinstance(value, list) or value_type.item is None:
+                raise _integrity(f"{where} is not a list")
+            for item in value:
+                self._check_value(value_type.item, item, where)
+        elif value_type.kind is TypeKind.RECORD:
+            self._check_record(value_type.name, value, where)
+        elif value_type.kind is TypeKind.CODE:
+            vocabulary = self._descriptor.vocabularies.get(value_type.name)
+            if (
+                vocabulary is None
+                or not isinstance(value, str)
+                or value not in vocabulary.codes
+            ):
+                raise _integrity(
+                    f"{where} has {value!r}, which is not a {value_type.name} code"
+                )
+        elif value_type.kind is TypeKind.REF:
+            if not isinstance(value, str):
+                raise _integrity(f"{where} is not an ID")
+            self.references.append((where, value, value_type.name))
+        elif not _primitive_matches(value_type.name, value):
+            raise _integrity(f"{where} is not a {value_type.name}")
+        elif value_type.name == Primitive.ID:
+            self.references.append((where, value, None))
+
+    def _check_record(self, name: str, value: Any, where: str) -> None:
+        assert self._descriptor is not None
+        record = self._descriptor.records.get(name)
+        if record is None or not isinstance(value, dict):
+            raise _integrity(f"{where} is not a {name} record")
+        for field_name, field_value in value.items():
+            field = record.fields.get(field_name)
+            if field is None or self._variant not in field.variants:
+                raise _integrity(
+                    f"{where}.{field_name} is not carried by the {self._variant} variant"
+                )
+            self._check_value(
+                parse_type(field.type), field_value, f"{where}.{field_name}"
+            )
+        for field_name, field in record.fields.items():
+            carried = self._variant in field.variants
+            if carried and not field.optional and field_name not in value:
+                raise _integrity(f"{where}.{field_name} is missing")
+
+
+def _primitive_matches(name: str, value: Any) -> bool:
+    if name == Primitive.INTEGER:
+        return isinstance(value, int) and not isinstance(value, bool)
+    if name == Primitive.BOOLEAN:
+        return isinstance(value, bool)
+    if name == Primitive.ID:
+        namespace, separator, local = (
+            value.partition(":") if isinstance(value, str) else ("", "", "")
+        )
+        return bool(namespace and separator and local)
+    return isinstance(value, str)
 
 
 class Publication:

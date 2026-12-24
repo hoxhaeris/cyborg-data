@@ -43,11 +43,11 @@ gcs = [
 # orgdatacore.view: schema 1.0 publications, read through the descriptor they carry. Pinned to
 # a commit of openshift-eng/orgindex-schema#25 until orgdata-contract 0.2.0 is on PyPI.
 view = [
-    "orgdata-contract @ git+https://github.com/hoxhaeris/orgindex-schema.git@4553383188212d2a4a54129663b0b877d402cc1e",
+    "orgdata-contract @ git+https://github.com/hoxhaeris/orgindex-schema.git@3101fd3ad39220ee132a416cc5fafaf4f52b9ef8",
 ]
 dev = [
     # The cookbook and its fixture publications, which the view tests answer.
-    "orgdata-contract[cookbook] @ git+https://github.com/hoxhaeris/orgindex-schema.git@4553383188212d2a4a54129663b0b877d402cc1e",
+    "orgdata-contract[cookbook] @ git+https://github.com/hoxhaeris/orgindex-schema.git@3101fd3ad39220ee132a416cc5fafaf4f52b9ef8",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.23.0",
